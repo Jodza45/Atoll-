@@ -1,12 +1,16 @@
 import tkinter as tk
 import math
+import traceback
 import Table
+from tkinter import messagebox
 
 class AtollGUI:
     def __init__(self, table, game_settings):
         self.table = table
         self.root = tk.Tk()
         self.root.title("Atoll Game")
+
+        self.game_over = False
 
         #self.current_player = 'X'
 
@@ -220,12 +224,7 @@ class AtollGUI:
 
                 self.canvas.create_text(x_desne_kolone, y_pomeren, text=broj, font=font_style, fill="black")
 
-    def on_click(self, event):
-        if self.is_human_turn():
-            q, r = self.pixel_to_axial(event.x, event.y)
-            if self.table.make_a_move(q, r, self.current_player):
-                self.next_turn()
-        
+    
 
 
     @staticmethod
@@ -264,6 +263,25 @@ class AtollGUI:
 
         return game_settings
     
+
+
+    def on_click(self, event):
+        if self.game_over:
+            return
+
+        if self.is_human_turn():
+            q, r = self.pixel_to_axial(event.x, event.y)
+            
+            if self.table.make_a_move(q, r, self.current_player):
+                self.draw_board() 
+                
+                if self.table.check_winner(self.current_player):
+                    self.end_game(self.current_player) 
+
+                else:
+                    self.next_turn()
+
+    
     def next_turn(self):                                                        #menja sledeceg na potezu i crta tablu
         self.current_player = 'O' if self.current_player == 'X' else 'X'
     
@@ -273,6 +291,17 @@ class AtollGUI:
    
         if not self.is_human_turn():
             self.computer_move()
+
+    
+    def end_game(self, winner):
+        self.game_over = True # Zastavica da blokiramo dalje klikove
+        
+        # Lepa poruka za korisnika
+        winner_name = "Zeleni (X)" if winner == 'X' else "Crveni (O)"
+        messagebox.showinfo("Kraj igre", f"POBEDNIK JE: {winner_name}!")
+
+        self.root.destroy()
+
         
 
     def computer_move(self):
