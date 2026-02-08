@@ -45,6 +45,8 @@ class AtollGUI:
         
         self.canvas.bind("<Button-1>", self.on_click)
         self.draw_board()
+        if not self.is_human_turn():
+            self.root.after(100, self.computer_move)
         #self.draw_labels()
         self.root.mainloop()
 
@@ -294,9 +296,8 @@ class AtollGUI:
 
     
     def end_game(self, winner):
-        self.game_over = True # Zastavica da blokiramo dalje klikove
+        self.game_over = True 
         
-        # Lepa poruka za korisnika
         winner_name = "Zeleni (X)" if winner == 'X' else "Crveni (O)"
         messagebox.showinfo("Kraj igre", f"POBEDNIK JE: {winner_name}!")
 
@@ -305,7 +306,26 @@ class AtollGUI:
         
 
     def computer_move(self):
-        print("Kompjuter je na potezu")
+        print("Kompjuter razmišlja...")
+        self.root.update()
+
+        dubina = 2
+
+        nova_tabla = self.table.minimax(dubina, self.current_player)
+
+        if nova_tabla is not None:
+            self.table = nova_tabla
+            
+            self.draw_board()
+
+            if self.table.check_winner(self.current_player):
+                self.end_game(self.current_player)
+            elif self.table.is_full():
+                self.end_game(None)
+            else:
+                self.next_turn()
+        else:
+            print("Greška: Minimax nije vratio stanje (možda nema poteza?)")
     
 
     def is_human_turn(self):      #provera da li je covek na potezu, ako nije onda samo poredi trenutnu boju sa 

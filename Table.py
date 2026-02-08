@@ -1,4 +1,7 @@
 import copy
+import math
+# Na vrh fajla:
+INF = math.inf
 
 class Table:
     def __init__(self, n):
@@ -48,6 +51,7 @@ class Table:
                 dict[x] = id_ostrva
 
         return dict
+    
 
                                                    # II
     def filter_player_islands(self, boja_igraca):  #samo filtrira ostrva koja pripadaju zadatom igracu radi manjka pretrazivanja
@@ -58,6 +62,7 @@ class Table:
                 lista.append(elem)
 
         return lista
+    
 
                                                             # II
     def check_winner(self, boja_igraca):                    # BFS za proveru pobednika
@@ -99,10 +104,13 @@ class Table:
 
                                 if najkraci >= uslov:
                                     return True
+                                else:
+                                    queue.append(neighbour)
                         else:
                             queue.append(neighbour)
         
         return False
+    
 
 
 
@@ -201,7 +209,7 @@ class Table:
 
         nova_tabla = copy.deepcopy(self)
 
-        self.make_a_move(q, r, player)
+        nova_tabla.make_a_move(q, r, player)
 
         return nova_tabla
     
@@ -216,3 +224,160 @@ class Table:
             moguca_stanja.append(nova_tabla)
 
         return moguca_stanja
+    
+
+    def is_full(self):
+        for vrednost in self.polje.values():
+            if vrednost == '.':
+                return False
+
+        return True
+           
+
+
+    def find_shortest_path(self, start_island_id, end_island_id, player_color):   #III
+        player_islands = self.filter_player_islands(player_color)
+
+        start = next(i['polja'] for i in player_islands if i['id'] == start_island_id)
+        end = set(next(i['polja'] for i in player_islands if i['id'] == end_island_id))
+
+        visited = set(start)
+
+        distances = {coord: math.inf for coord in self.polje}
+        queue = []
+        for x in start:
+            distances[x] = 0
+            queue.append(x)
+
+        protivnik = 'O' if player_color == 'X' else 'X'
+
+        while queue:
+            queue.sort(key=lambda c: distances[c])
+            curr = queue.pop(0)
+            
+            if curr in end:
+                return distances[curr]
+
+            for neighbour in self.get_neighbors(curr[0], curr[1]):
+                val = self.polje.get(neighbour)
+                if val != protivnik:
+                    cena = 0 if val == player_color else 1
+                    nova_cena = distances[curr] + cena
+                    
+                    if nova_cena < distances[neighbour]:
+                        distances[neighbour] = nova_cena
+                        queue.append(neighbour)
+        return math.inf
+
+
+    def best_chance(self, player):                                          #III
+        player_islands = self.filter_player_islands(player)
+        if len(player_islands) < 2:
+            return INF
+        
+        najmanja_udaljenost = INF
+
+        m = len(self.islands)
+        uslov = (m // 2) + 1
+
+        for i in range(len(player_islands)):
+            for j in range(i + 1, len(player_islands)):
+                start_isl = player_islands[i]['id']
+                end_isl = player_islands[j]['id']
+
+                razlika = abs(end_isl - start_isl)
+                put1 = razlika + 1
+                put2 = (m - razlika) + 1
+                najkraci = min(put1, put2)
+                if najkraci < uslov:
+                    continue
+
+                duzina_puta = self.find_shortest_path(start_isl, end_isl, player)
+                if duzina_puta < najmanja_udaljenost:
+                    najmanja_udaljenost = duzina_puta
+        
+        return najmanja_udaljenost
+
+    def heuristika(self, max_player):                                   #III
+        protivnicki_igrac = 'O' if max_player == 'X' else 'X'
+
+        if self.check_winner(max_player):
+            return 10000000
+        if self.check_winner(protivnicki_igrac):
+            return -10000000
+        if self.is_full():
+            return 0
+        
+        max_player_path = self.best_chance(max_player)
+        min_player_path = self.best_chance(protivnicki_igrac)
+
+
+        tvoj_strah_faktor = 0
+        if min_player_path <= 3:
+            tvoj_strah_faktor = (5 - min_player_path) * 500 
+
+        
+        return (min_player_path * 100) - (max_player_path * 100) - tvoj_strah_faktor
+
+
+
+    def max_value(self, dubina, alpha, beta, max_player):                           #III
+        if dubina == 0 or self.check_winner('O') or self.check_winner('X'):
+            return (self, self.heuristika(max_player))
+        
+        best_val = -INF
+        best_state = None
+
+        states = self.get_all_next_table_states(max_player)
+
+        for state in states:
+            val = state.min_value(dubina - 1, alpha, beta, max_player)[1]
+
+            if val > best_val:
+                best_val = val
+                best_state = state
+            
+            if best_val >= beta:
+                return (best_state, best_val)
+            
+            alpha = max(alpha, best_val)
+        
+        return (best_state, best_val)
+    
+
+    def min_value(self, dubina, alpha, beta, max_player):                       #III
+        if dubina == 0 or self.check_winner('O') or self.check_winner('X'):
+            return (self, self.heuristika(max_player))
+        
+        best_val = INF
+        best_state = None
+
+        min_player = 'O' if max_player == 'X' else 'X'
+
+        states = self.get_all_next_table_states(min_player)
+
+        for state in states:
+            val = state.min_value(dubina - 1, alpha, beta, max_player)[1]
+
+            if val < best_val:
+                best_val = val
+                best_state = state
+            
+            if best_val <= alpha:
+                return (best_state, best_val)
+            
+            beta = min(beta, best_val)
+        
+        return (best_state, best_val)
+    
+
+    def minimax(self, depth, max_player):                           #III
+        alpha = -math.inf
+        beta = math.inf
+
+        najbolje_stanje, _ = self.max_value(depth, alpha, beta, max_player)
+
+        return najbolje_stanje
+    
+
+    
